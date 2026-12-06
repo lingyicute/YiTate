@@ -8,7 +8,7 @@ YiTate 是一个开源 App，帮助你轻松锁定屏幕方向，适用于 Andro
 
 ## 截图
 
-![YiTate Screenshot](images/screenshot01_zh_cn.png)
+<img src="images/screenshot01_zh_cn.png" alt="YiTate Screenshot" width="350">
 
 ## 特性 🌟
 
