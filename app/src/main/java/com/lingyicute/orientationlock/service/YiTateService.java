@@ -175,7 +175,13 @@ public class YiTateService extends Service {
         unregisterReceiver(screenReceiver);
         AppOpsManager appOps = overlayOps;
         overlayOps = null;
-        if (appOps != null) appOps.stopWatchingMode(overlayListener);
+        if (appOps != null) {
+            try {
+                appOps.stopWatchingMode(overlayListener);
+            } catch (IllegalArgumentException | SecurityException e) {
+                Log.w(TAG, "Unable to stop watching overlay permission", e);
+            }
+        }
         mainHandler.removeCallbacks(checkOverlayPermission);
         removeOrientationLayout();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

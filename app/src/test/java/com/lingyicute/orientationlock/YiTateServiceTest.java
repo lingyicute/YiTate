@@ -32,6 +32,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadow.api.Shadow;
+import org.robolectric.shadows.ShadowAppOpsManager;
 import org.robolectric.shadows.ShadowService;
 import org.robolectric.shadows.ShadowWindowManagerImpl;
 import org.robolectric.shadows.ShadowNotification;
@@ -74,7 +75,7 @@ public class YiTateServiceTest {
 
     @After
     public void tearDown() {
-        controller.destroy();
+        if (controller != null) controller.destroy();
     }
 
     private int select(int orientation) {
@@ -95,6 +96,28 @@ public class YiTateServiceTest {
         shadowOf((PowerManager) context.getSystemService(Context.POWER_SERVICE)).setIsInteractive(on);
         context.sendBroadcast(new Intent(on ? Intent.ACTION_SCREEN_ON : Intent.ACTION_SCREEN_OFF));
         shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    @Implements(AppOpsManager.class)
+    public static class RejectedUnwatch extends ShadowAppOpsManager {
+        @Override
+        @Implementation
+        protected void stopWatchingMode(AppOpsManager.OnOpChangedListener listener) {
+            throw new SecurityException("Cannot unregister watcher");
+        }
+    }
+
+    @Test
+    @Config(shadows = RejectedUnwatch.class)
+    public void rejectedUnwatchDoesNotInterruptServiceCleanup() {
+        assertEquals(Service.START_STICKY, select(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+        assertNotNull(overlay());
+        assertNotNull(ReflectionHelpers.getField(service, "overlayOps"));
+        ServiceController<YiTateService> active = controller;
+        controller = null;
+        active.destroy();
+        assertNull(overlay());
+        assertTrue(shadowOf(service).isForegroundStopped());
     }
 
     @Test
