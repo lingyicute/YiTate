@@ -199,7 +199,7 @@ public class YiTateService extends Service {
             }
             NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (manager == null) {
-                return;
+                throw new IllegalStateException("Notification service unavailable");
             }
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
                     channelName, NotificationManager.IMPORTANCE_LOW);
@@ -210,6 +210,24 @@ public class YiTateService extends Service {
     }
 
     private boolean setForeground() {
+        try {
+            postForegroundNotification();
+            return true;
+        } catch (IllegalStateException | SecurityException e) {
+            // API 31+ rejects a background start, e.g. a sticky restart after the overlay
+            // permission (the exemption this app relies on) was revoked while the process was
+            // dead. Clear the lock and let the pending command stop the service instead.
+            Log.w(TAG, "Unable to run in the foreground", e);
+            if (preferences.getOrientation() == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+                stopLock(); // Nothing to report: the user already returned to Default.
+            } else {
+                failLock();
+            }
+            return false;
+        }
+    }
+
+    private void postForegroundNotification() {
         ensureNotificationChannel();
         String title = getString(R.string.running_notification_title);
         String text = getNotificationText();
@@ -236,23 +254,9 @@ public class YiTateService extends Service {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         }
         Notification notification = builder.build();
-        try {
-            startForeground(NOTIFICATION_ID, notification);
-            lastNotificationTitle = title;
-            lastNotificationText = text;
-            return true;
-        } catch (IllegalStateException | SecurityException e) {
-            // API 31+ rejects a background start, e.g. a sticky restart after the overlay
-            // permission (the exemption this app relies on) was revoked while the process was
-            // dead. Clear the lock and let the pending command stop the service instead.
-            Log.w(TAG, "Unable to run in the foreground", e);
-            if (preferences.getOrientation() == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
-                stopLock(); // Nothing to report: the user already returned to Default.
-            } else {
-                failLock();
-            }
-            return false;
-        }
+        startForeground(NOTIFICATION_ID, notification);
+        lastNotificationTitle = title;
+        lastNotificationText = text;
     }
 
     /** The notification is the only place a locked mode is visible outside the app. */
