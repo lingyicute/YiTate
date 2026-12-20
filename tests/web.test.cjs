@@ -738,6 +738,32 @@ test('external hue changes reconcile swatches without cancelling a local drag', 
   assert.equal(page.storage.has('yt-hue'), false);
 });
 
+test('failed writes keep session choices on history restore until stored values change', () => {
+  const page = boot();
+  const area = page.window.localStorage;
+  const write = area.setItem;
+  area.setItem = () => { throw new Error('QuotaExceededError'); };
+  page.get('#themeBtn').listeners.click();
+  page.get('#swatches').children[1].listeners.click();
+  const restore = () => page.window.listeners.pageshow({ persisted: true });
+  restore();
+  assert.equal(page.root.dataset.theme, 'dark');
+  assert.equal(page.root.style.getPropertyValue('--hue'), '250');
+  assert.equal(page.storage.size, 0);
+
+  page.storage.set('yt-hue', '350');
+  restore();
+  assert.equal(page.root.style.getPropertyValue('--hue'), '350');
+  assert.equal(page.root.dataset.theme, 'dark');
+  area.setItem = write;
+  page.get('#themeBtn').listeners.click();
+  page.fireMedia(true);
+  page.storage.clear();
+  restore();
+  assert.equal(page.root.dataset.theme, 'dark');
+  assert.equal(page.root.style.getPropertyValue('--hue'), '290');
+});
+
 test('a page restored from the back/forward cache adopts choices saved in the meantime', () => {
   const page = boot();
   page.storage.set('yt-dark', '1');

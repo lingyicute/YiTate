@@ -691,12 +691,26 @@
   const mediaQuery = q => (window.matchMedia ? window.matchMedia(q) : { matches: false });
 
   // Storage may be blocked in privacy mode or sandboxed embeds.
+  const failedWrites = new Map();
   const storage = {
     get(key) { try { return window.localStorage.getItem(key); } catch (_) { return null; } },
-    set(key, value) { try { window.localStorage.setItem(key, value); } catch (_) { /* session-only */ } }
+    set(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+        failedWrites.delete(key);
+      } catch (_) {
+        // Quota errors can leave the old value readable on history restore.
+        failedWrites.set(key, this.get(key));
+      }
+    }
   };
 
   function onStoredChange(key, apply) {
+    function reconcile(value) {
+      if (failedWrites.get(key) === value) return;
+      failedWrites.delete(key);
+      apply(value);
+    }
     window.addEventListener('storage', event => {
       if (event.key !== key && event.key !== null) return;
       let value;
@@ -706,14 +720,14 @@
         // A later write may have superseded this queued event.
         value = store.getItem(key);
       } catch (_) { return; }
-      apply(value);
+      reconcile(value);
     });
     // No storage event reaches a page while it sits in the back/forward cache.
     window.addEventListener('pageshow', event => {
       if (!event.persisted) return;
       let value;
       try { value = window.localStorage.getItem(key); } catch (_) { return; }
-      apply(value);
+      reconcile(value);
     });
   }
 
