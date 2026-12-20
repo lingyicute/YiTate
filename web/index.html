@@ -726,7 +726,12 @@
     }
   }
 
-  let hue = Number(root.style.getPropertyValue('--hue') || '290');
+  function parseHue(value) {
+    const saved = value !== null && value.trim() !== '' ? Number(value) : NaN;
+    return Number.isInteger(saved) && saved >= 0 && saved <= 360 ? saved : 290;
+  }
+  // Another tab may have changed the hue since the pre-paint script ran.
+  let hue = parseHue(storage.get('yt-hue'));
   const darkMedia = mediaQuery('(prefers-color-scheme: dark)');
   let dark, userSelectedDark;
   function restoreDark(value) {
@@ -803,8 +808,7 @@
     onStoredChange('yt-hue', value => {
       // A local drag is a newer, uncommitted choice; let the user finish it.
       if (hueDirty) return;
-      const saved = value !== null && value.trim() !== '' ? Number(value) : NaN;
-      hue = Number.isInteger(saved) && saved >= 0 && saved <= 360 ? saved : 290;
+      hue = parseHue(value);
       cancelHueFrame();
       renderHue();
     });

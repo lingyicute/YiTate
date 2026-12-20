@@ -62,7 +62,7 @@ function eventTarget() {
 }
 
 function boot({
-  saved = {}, blocked = false, observer = true, color = true,
+  saved = {}, afterHead, blocked = false, observer = true, color = true,
   reducedMotion = false, schemeDark = false, mediaApi = 'event',
   scrollY = 0, visibilityState = 'visible', animationFrame = true
 } = {}) {
@@ -140,6 +140,7 @@ function boot({
   });
   sandbox.window = sandbox;
   vm.runInNewContext(earlyScript, sandbox, { timeout: 1000 });
+  if (afterHead) afterHead(storage);
   vm.runInNewContext(script, sandbox, { timeout: 1000 });
   return {
     get, root, storage, reveals, observers, calls, timeouts, document, window: sandbox, frames,
@@ -699,6 +700,18 @@ test('theme changes in another tab update this tab without writing back', () => 
   assert.equal(page.storage.has('yt-dark'), false);
 });
 
+
+test('hue changes before the page installs storage listeners reach the controls', () => {
+  for (const [value, expected] of [['350', 350], ['0', 0], [null, 290]]) {
+    const page = boot({
+      saved: { 'yt-hue': '210' },
+      afterHead: store => value === null ? store.clear() : store.set('yt-hue', value)
+    });
+    assert.equal(page.root.style.getPropertyValue('--hue'), String(expected));
+    assert.equal(Number(page.get('#hueRange').value), expected);
+    assert.equal(page.storage.get('yt-hue') ?? null, value);
+  }
+});
 
 test('external hue changes reconcile swatches without cancelling a local drag', () => {
   const page = boot();
