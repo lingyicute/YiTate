@@ -85,7 +85,7 @@ class WorkflowTests(unittest.TestCase):
         pages = (ROOT / ".github/workflows/static.yml").read_text(encoding="utf-8")
         guard = (ROOT / "scripts/check_pages_revision.sh").read_text(encoding="utf-8")
         triggers = re.findall(r'^      - "([^"]+)"$', pages, re.MULTILINE)
-        watched = re.search(r"git diff --quiet \S+ \S+ -- ((?:.*\\\n)*.*); then", guard).group(1)
+        watched = re.search(r"git diff --quiet .*? -- ((?:.*\\\n)*.*); then", guard).group(1)
         self.assertTrue(triggers)
         # A directory glob in the trigger is a directory pathspec in the guard.
         self.assertEqual(sorted(path.replace("/**", "/") for path in triggers),

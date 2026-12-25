@@ -56,6 +56,20 @@ class PagesRevisionTests(unittest.TestCase):
         self.assertIn('Skipping stale Pages deployment', result.stdout)
         self.assertEqual(self.output.read_text(), '')
 
+    def test_generated_font_commit_does_not_block_the_build(self):
+        page = 'before\n  src:url("data:font/woff2;base64,{}") format("woff2");\nafter\n'
+        self.built_sha = self.push('web/index.html', page.format('old'))
+        self.push('web/index.html', page.format('new'))
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_text(), 'deploy=true\n')
+
+        self.output.write_text('')
+        self.push('web/index.html', page.format('newer').replace('after', 'edited'))
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_text(), '')
+
     def test_changed_build_checks_invalidate_an_older_verified_artifact(self):
         for name in ('test_subset_font.py', 'test_pages_revision.py'):
             with self.subTest(name=name):
