@@ -193,6 +193,29 @@ class PublishNightlyTests(unittest.TestCase):
         self.assertEqual(self.tag(), self.sha)
         self.assertFalse((self.store / 'calls').exists())
 
+    def test_generated_font_commit_does_not_block_publication(self):
+        page = self.repo / 'web/index.html'
+        page.parent.mkdir()
+        template = 'before\n  src:url("data:font/woff2;base64,{}") format("woff2");\nafter\n'
+
+        def push(content):
+            page.write_text(content, encoding='utf-8')
+            self.git('add', 'web/index.html')
+            self.git('commit', '--quiet', '-m', 'page')
+            self.git('push', '--quiet', 'origin', 'main')
+            return self.git('rev-parse', 'HEAD')
+
+        built = push(template.format('old'))
+        push(template.format('new'))
+        result = self.publish(GITHUB_SHA=built)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.tag(), built)
+
+        push(template.format('newer').replace('after', 'edited'))
+        result = self.publish(GITHUB_SHA=built, GITHUB_RUN_ATTEMPT='2')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Skipping stale nightly', result.stdout)
+
     def test_main_moving_during_staging_withdraws_the_unpublished_asset(self):
         self.previous_release()
         result = self.publish(FAKE_GH_MODE='main-moved')

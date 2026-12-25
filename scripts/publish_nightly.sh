@@ -11,9 +11,17 @@ if [[ ! -f "$apk" || ! -s "$apk" || ! $GITHUB_SHA =~ ^[0-9a-f]{40}$ ||
 fi
 
 ensure_current_main() {
-  local ref
+  local ref changed font_source
   ref=$(git ls-remote --exit-code origin refs/heads/main)
-  if [[ ${ref%%$'\t'*} != "$GITHUB_SHA" ]]; then
+  if [[ ${ref%%$'\t'*} == "$GITHUB_SHA" ]]; then
+    return
+  fi
+  # A generated font commit leaves the APK unchanged and triggers no new build.
+  git fetch --quiet --no-tags --depth=1 origin refs/heads/main
+  changed=$(git diff --name-only "$GITHUB_SHA" FETCH_HEAD)
+  font_source='^[[:space:]]*src:[[:space:]]*url\(".*"\)[[:space:]]+format\("woff2"\);'
+  if [[ $changed != web/index.html ]] ||
+      ! git diff --quiet -I "$font_source" "$GITHUB_SHA" FETCH_HEAD; then
     echo "Skipping stale nightly for $GITHUB_SHA: main has moved."
     exit 0
   fi
